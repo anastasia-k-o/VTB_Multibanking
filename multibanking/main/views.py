@@ -9,7 +9,6 @@ import requests
 
 @login_required
 def dashboard(request):
-    """Главная страница с агрегированными данными"""
     aggregator = FinancialAggregator(request.user)
     financial_data = aggregator.aggregate_all_data()
     
@@ -24,18 +23,15 @@ def dashboard(request):
 
 @login_required
 def create_consent(request, bank_id):
-    """Создание согласия для доступа к данным банка"""
     target_bank = TargetBank.objects.get(id=bank_id)
     requesting_bank = RequestingBank.objects.first()
     
-    # Получаем банковский токен
     token_manager = BankTokenManager(target_bank, requesting_bank)
     bank_token = token_manager.get_bank_token()
     
     if not bank_token:
         return JsonResponse({'error': 'Cannot get bank token'}, status=400)
     
-    # Создаем запрос согласия
     consent_url = f"{target_bank.api_base_url}/account-consents"
     headers = {
         'Authorization': f'Bearer {bank_token}',
@@ -43,7 +39,6 @@ def create_consent(request, bank_id):
         'Content-Type': 'application/json'
     }
     
-    # client_id клиента в целевом банке (нужно получить от пользователя)
     client_id = request.POST.get('client_id', f'user_{request.user.id}')
     
     consent_data = {
@@ -57,17 +52,15 @@ def create_consent(request, bank_id):
         response.raise_for_status()
         consent_response = response.json()
         
-        # Сохраняем согласие
         BankConsent.objects.create(
             user=request.user,
             target_bank=target_bank,
             consent_id=consent_response['consent_id'],
             client_id=client_id,
-            status='PENDING',  # Пользователь должен подтвердить в банке
+            status='PENDING',  
             expires_at=timezone.now() + timedelta(hours=1)
         )
         
-        # Возвращаем URL для подтверждения согласия пользователем
         consent_approval_url = consent_response.get('approval_url')
         
         return JsonResponse({

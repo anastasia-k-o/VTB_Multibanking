@@ -11,11 +11,9 @@ class BankTokenManager:
         self.requesting_bank = requesting_bank
     
     def get_bank_token(self, force_refresh=False):
-        """Получение или обновление банковского токена"""
         if not force_refresh and self.target_bank.is_token_valid():
             return self.target_bank.bank_token
         
-        # Запрашиваем новый токен
         token_data = self._request_new_token()
         if token_data:
             self._save_token(token_data)
@@ -23,7 +21,6 @@ class BankTokenManager:
         return None
     
     def _request_new_token(self):
-        """Запрос нового банковского токена"""
         try:
             response = requests.post(
                 self.target_bank.auth_url,
@@ -40,16 +37,13 @@ class BankTokenManager:
             return None
     
     def _save_token(self, token_data):
-        """Сохранение токена в базу"""
         expires_in = token_data.get('expires_in', 86400)
         self.target_bank.bank_token = token_data['access_token']
         self.target_bank.token_expires = timezone.now() + timedelta(seconds=expires_in)
         self.target_bank.save()
     
     def verify_token(self, token):
-        """Верификация JWT токена с помощью публичного ключа банка"""
         try:
-            # Получаем публичный ключ банка
             jwks_url = f"{self.target_bank.api_base_url}/.well-known/jwks.json"
             jwks_response = requests.get(jwks_url)
             jwks_response.raise_for_status()
