@@ -129,3 +129,11 @@ STATIC_URL = 'front/templates/'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+
+TEAM_CLIENT_ID = ' '  
+TEAM_CLIENT_SECRET = ' '  
+
+
+SESSION_COOKIE_AGE = 3600  # 1 час
+SESSION_SAVE_EVERY_REQUEST = True
