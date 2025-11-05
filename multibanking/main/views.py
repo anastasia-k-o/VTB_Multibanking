@@ -2,7 +2,7 @@ from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.conf import settings
-from .services.live_aggregator import LiveBankAggregator
+from .services import BankAggregator
 
 @login_required
 def dashboard(request):
@@ -16,7 +16,7 @@ def dashboard(request):
         return render(request, 'front/setup_credentials.html')
     
     # Создаем агрегатор с credentials команды
-    aggregator = LiveBankAggregator(
+    aggregator = BankAggregator(
         team_client_id=settings.TEAM_CLIENT_ID,
         team_client_secret=settings.TEAM_CLIENT_SECRET
     )
@@ -86,7 +86,7 @@ def api_financial_data(request):
     if not user_credentials:
         return JsonResponse({'error': 'Credentials not set'}, status=400)
     
-    aggregator = LiveBankAggregator(
+    aggregator = BankAggregator(
         team_client_id=settings.TEAM_CLIENT_ID,
         team_client_secret=settings.TEAM_CLIENT_SECRET
     )

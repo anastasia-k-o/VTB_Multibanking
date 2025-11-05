@@ -2,7 +2,7 @@ import requests
 from django.conf import settings
 from datetime import datetime, timedelta
 
-class LiveBankAggregator:
+class BankAggregator:
     def __init__(self, team_client_id, team_client_secret):
         self.team_client_id = team_client_id
         self.team_client_secret = team_client_secret
@@ -30,11 +30,11 @@ class LiveBankAggregator:
             'SBank': {'username': '...', 'password': '...', 'client_id': '...'}
         }
         """
-        total_data = {
-            'total_balance': 0,
-            'total_accounts': 0,
-            'total_income': 0,
-            'total_expenses': 0,
+        res_data = {
+            'sum_balance': 0,
+            'count_accounts': 0,
+            'common_income': 0,
+            'common_expenses': 0,
             'accounts': [],
             'connected_banks': 0
         }
@@ -43,10 +43,10 @@ class LiveBankAggregator:
             if bank_name in self.banks_config and credentials:
                 bank_data = self._get_bank_data_live(bank_name, credentials)
                 if bank_data:
-                    self._merge_data(total_data, bank_data)
-                    total_data['connected_banks'] += 1
+                    self._merge_data(res_data, bank_data)
+                    res_data['connected_banks'] += 1
         
-        return total_data
+        return res_data
     
     def _get_bank_data_live(self, bank_name, credentials):
         """Получение данных из банка в реальном времени"""
@@ -191,16 +191,16 @@ class LiveBankAggregator:
             return None
         
         processed_data = {
-            'total_balance': 0,
-            'total_accounts': 0,
+            'sum_balance': 0,
+            'count_accounts': 0,
             'accounts': []
         }
         
         for account in accounts_data['accounts']:
             balance = self._extract_balance(account)
             
-            processed_data['total_balance'] += balance
-            processed_data['total_accounts'] += 1
+            processed_data['sum_balance'] += balance
+            processed_data['count_accounts'] += 1
             
             processed_data['accounts'].append({
                 'bank': bank_name,
@@ -220,8 +220,8 @@ class LiveBankAggregator:
             return float(account_data['balance']['amount'])
         return 0.0
     
-    def _merge_data(self, total_data, new_data):
+    def _merge_data(self, res_data, new_data):
         """Объединение данных"""
-        total_data['total_balance'] += new_data['total_balance']
-        total_data['total_accounts'] += new_data['total_accounts']
-        total_data['accounts'].extend(new_data['accounts'])
+        res_data['sum_balance'] += new_data['sum_balance']
+        res_data['count_accounts'] += new_data['count_accounts']
+        res_data['accounts'].extend(new_data['accounts'])
