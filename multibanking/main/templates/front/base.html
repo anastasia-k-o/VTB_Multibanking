@@ -12,7 +12,7 @@
         .stat-card { background: white; padding: 20px; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
         .accounts { display: grid; gap: 10px; }
         .account-card { background: white; padding: 15px; border-radius: 5px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-        .btn { display: inline-block; padding: 10px 20px; background: #007bff; color: white; text-decoration: none; border-radius: 5px; }
+        .btn { display: inline-block; padding: 10px 20px; background: #007bff; color: white; text-decoration: none; border-radius: 5px; margin: 5px; }
         .error { color: red; margin: 10px 0; }
     </style>
 </head>
@@ -21,10 +21,14 @@
         <div class="header">
             <h1>💰 Bank Aggregator</h1>
             <div>
-                <a href="{% url 'dashboard' %}" class="btn">Dashboard</a>
-                <a href="{% url 'setup_credentials' %}" class="btn">Setup Banks</a>
-                <a href="{% url 'clear_credentials' %}" class="btn">Clear Data</a>
-                <a href="{% url 'logout' %}" class="btn">Logout</a>
+                {% if user.is_authenticated %}
+                    <a href="{% url 'dashboard' %}" class="btn">Dashboard</a>
+                    <a href="{% url 'setup_credentials' %}" class="btn">Setup Banks</a>
+                    <a href="{% url 'clear_credentials' %}" class="btn">Clear Data</a>
+                    <a href="{% url 'logout' %}" class="btn">Logout ({{ user.username }})</a>
+                {% else %}
+                    <a href="{% url 'login' %}" class="btn">Login</a>
+                {% endif %}
             </div>
         </div>
         

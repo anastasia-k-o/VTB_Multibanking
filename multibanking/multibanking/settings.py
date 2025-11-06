@@ -75,18 +75,23 @@ WSGI_APPLICATION = 'multibanking.wsgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
-
 info = dotenv.dotenv_values(".env")
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': info['DB'],
-        'USER': info['USER'],
-        'PASSWORD': info['PW'],
-        'HOST':info['HOST'],
-        'PORT': info['PORT'],
-    }
-}
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.postgresql',
+#         'NAME': info['DB'],
+#         'USER': info['USER'],
+#         'PASSWORD': info['PW'],
+#         'HOST':info['HOST'],
+#         'PORT': info['PORT'],
+#     }
+# }
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.sqlite3',
+#         'NAME': BASE_DIR / 'db.sqlite3',
+#     }
+# }
 
 
 # Password validation
