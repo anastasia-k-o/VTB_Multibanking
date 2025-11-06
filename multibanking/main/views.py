@@ -4,93 +4,107 @@ from django.http import JsonResponse
 from django.conf import settings
 from .services import BankAggregator
 
+
 @login_required
 def dashboard(request):
     """Главная страница - данные запрашиваются в реальном времени"""
-    
-    # Получаем credentials из сессии или формы
-    user_credentials = request.session.get('bank_credentials', {})
-    
-    if not user_credentials:
-        # Если credentials нет, показываем форму ввода
-        return render(request, 'front/setup_credentials.html')
-    
-    # Создаем агрегатор с credentials команды
+
+    # Получаем credentials из сессии
+    team_credentials = request.session.get('team_credentials', {})
+    user_bank_credentials = request.session.get('bank_credentials', {})
+
+    if not team_credentials or not user_bank_credentials:
+        # Если нет credentials, показываем форму ввода
+        return render(request, 'front/setup_credentials.html', {
+            'setup_required': True,
+            'team_credentials_missing': not team_credentials,
+            'bank_credentials_missing': not user_bank_credentials
+        })
+
+    # Создаем агрегатор с TEAM credentials из сессии
     aggregator = BankAggregator(
-        team_client_id=settings.TEAM_CLIENT_ID,
-        team_client_secret=settings.TEAM_CLIENT_SECRET
+        team_client_id=team_credentials['client_id'],
+        team_client_secret=team_credentials['client_secret']
     )
-    
+
     # Получаем данные в реальном времени
-    financial_data = aggregator.get_live_financial_overview(user_credentials)
-    
+    financial_data = aggregator.get_live_financial_overview(user_bank_credentials)
+
     context = {
-        'total_balance': f"{financial_data['total_balance']:,.2f}",
-        'total_accounts': financial_data['total_accounts'],
+        'sum_balance': f"{financial_data['sum_balance']:,.2f}",
+        'count_accounts': financial_data['count_accounts'],
         'connected_banks': financial_data['connected_banks'],
         'accounts': financial_data['accounts'],
-        'has_data': financial_data['connected_banks'] > 0
+        'has_data': financial_data['connected_banks'] > 0,
+        'setup_required': False
     }
-    
+
     return render(request, 'front/dashboard.html', context)
+
 
 @login_required
 def setup_credentials(request):
-    """Настройка credentials для банков (не сохраняем в БД)"""
+    """Настройка credentials для команды и банков"""
     if request.method == 'POST':
-        # Сохраняем credentials в сессии (временное хранение)
-        credentials = {
-            'VBank': {
-                'username': request.POST.get('vbank_username'),
-                'password': request.POST.get('vbank_password'),
-                'client_id': request.POST.get('vbank_client_id'),
-            },
-            'ABank': {
-                'username': request.POST.get('abank_username'),
-                'password': request.POST.get('abank_password'),
-                'client_id': request.POST.get('abank_client_id'),
-            },
-            'SBank': {
-                'username': request.POST.get('sbank_username'),
-                'password': request.POST.get('sbank_password'),
-                'client_id': request.POST.get('sbank_client_id'),
+        # 1. Сохраняем TEAM credentials
+        team_client_id = request.POST.get('team_client_id')
+        team_client_secret = request.POST.get('team_client_secret')
+
+        if team_client_id and team_client_secret:
+            request.session['team_credentials'] = {
+                'client_id': team_client_id,
+                'client_secret': team_client_secret
             }
-        }
-        
-        # Сохраняем в сессии (временное хранение на время сессии)
+
+        # 2. Сохраняем BANK credentials
+        credentials = {}
+
+        banks = ['VBank', 'ABank', 'SBank']
+        for bank in banks:
+            username = request.POST.get(f'{bank.lower()}_username')
+            password = request.POST.get(f'{bank.lower()}_password')
+            client_id = request.POST.get(f'{bank.lower()}_client_id')
+
+            if username and password:
+                credentials[bank] = {
+                    'username': username,
+                    'password': password,
+                    'client_id': client_id or f"user_{username}"
+                }
+
         request.session['bank_credentials'] = credentials
         request.session.modified = True
-        
+
+        print(f"✅ Сохранены TEAM credentials и BANK credentials для {len(credentials)} банков")
         return redirect('dashboard')
-    
+
     return render(request, 'front/setup_credentials.html')
+
 
 @login_required
 def clear_credentials(request):
-    """Очистка credentials из сессии"""
+    """Очистка всех credentials из сессии"""
+    if 'team_credentials' in request.session:
+        del request.session['team_credentials']
     if 'bank_credentials' in request.session:
         del request.session['bank_credentials']
+    print("🗑️ Все credentials очищены")
     return redirect('dashboard')
 
-@login_required
-def refresh_data(request):
-    """Принудительное обновление данных"""
-    # Просто редирект на dashboard - данные всегда свежие
-    return redirect('dashboard')
 
 @login_required
 def api_financial_data(request):
     """API endpoint для фронтенда"""
-    user_credentials = request.session.get('bank_credentials', {})
-    
-    if not user_credentials:
+    team_credentials = request.session.get('team_credentials', {})
+    user_bank_credentials = request.session.get('bank_credentials', {})
+
+    if not team_credentials or not user_bank_credentials:
         return JsonResponse({'error': 'Credentials not set'}, status=400)
-    
+
     aggregator = BankAggregator(
-        team_client_id=settings.TEAM_CLIENT_ID,
-        team_client_secret=settings.TEAM_CLIENT_SECRET
+        team_client_id=team_credentials['client_id'],
+        team_client_secret=team_credentials['client_secret']
     )
-    
-    financial_data = aggregator.get_live_financial_overview(user_credentials)
-    
+
+    financial_data = aggregator.get_live_financial_overview(user_bank_credentials)
     return JsonResponse(financial_data)
