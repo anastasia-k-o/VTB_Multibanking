@@ -1,0 +1,184 @@
+<!-- templates/finance/dashboard.html -->
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Финансовый дашборд - Все банки{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Заголовок и период -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-body">
+                    <h1 class="h3 mb-2">Финансовый дашборд</h1>
+                    <p class="text-muted">Период: {{ period }}</p>
+                    
+                    <!-- Статус подключения к банкам -->
+                    <div class="row mt-3">
+                        {% for bank_name, status in bank_status.items %}
+                        <div class="col-md-4 mb-2">
+                            <div class="card {% if status.status == 'success' %}border-success{% elif status.status == 'error' %}border-danger{% else %}border-warning{% endif %}">
+                                <div class="card-body py-2">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <span class="fw-bold">{{ bank_name }}</span>
+                                        <span class="badge {% if status.status == 'success' %}bg-success{% elif status.status == 'error' %}bg-danger{% else %}bg-warning{% endif %}">
+                                            {% if status.status == 'success' %}
+                                                Успешно ({{ status.transactions_count }})
+                                            {% elif status.status == 'error' %}
+                                                Ошибка
+                                            {% else %}
+                                                Нет данных
+                                            {% endif %}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    
+                    <!-- Краткая статистика -->
+                    {% if transactions_data and transactions_data.transactions_count > 0 %}
+                    <div class="row mt-4">
+                        <div class="col-md-3">
+                            <div class="card bg-success text-white">
+                                <div class="card-body">
+                                    <h5 class="card-title">Общие доходы</h5>
+                                    <h2 class="card-text">{{ transactions_data.total_income|floatformat:0 }} ₽</h2>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card bg-danger text-white">
+                                <div class="card-body">
+                                    <h5 class="card-title">Общие расходы</h5>
+                                    <h2 class="card-text">{{ transactions_data.total_expenses|floatformat:0 }} ₽</h2>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card bg-info text-white">
+                                <div class="card-body">
+                                    <h5 class="card-title">Чистый поток</h5>
+                                    <h2 class="card-text">{{ transactions_data.net_flow|floatformat:0 }} ₽</h2>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card bg-primary text-white">
+                                <div class="card-body">
+                                    <h5 class="card-title">Транзакции</h5>
+                                    <h2 class="card-text">{{ transactions_data.transactions_count }}</h2>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if transactions_data and transactions_data.transactions_count > 0 %}
+    <!-- Графики доходов и расходов -->
+    <div class="row mb-4">
+        <!-- График доходов -->
+        <div class="col-md-6 mb-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-arrow-up text-success me-2"></i>
+                        Динамика доходов по дням
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if income_chart %}
+                        <img src="{{ income_chart }}" alt="График доходов" class="img-fluid" 
+                             style="width: 100%; height: 300px; object-fit: contain;">
+                    {% else %}
+                        <div class="text-center text-muted py-5">
+                            <i class="fas fa-chart-line fa-3x mb-3"></i>
+                            <p>Нет данных для построения графика доходов</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- График расходов -->
+        <div class="col-md-6 mb-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-arrow-down text-danger me-2"></i>
+                        Динамика расходов по дням
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if expense_chart %}
+                        <img src="{{ expense_chart }}" alt="График расходов" class="img-fluid"
+                             style="width: 100%; height: 300px; object-fit: contain;">
+                    {% else %}
+                        <div class="text-center text-muted py-5">
+                            <i class="fas fa-chart-line fa-3x mb-3"></i>
+                            <p>Нет данных для построения графика расходов</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Комбинированный график -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-chart-bar text-primary me-2"></i>
+                        Сравнение доходов и расходов
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if combined_chart %}
+                        <img src="{{ combined_chart }}" alt="Комбинированный график" class="img-fluid"
+                             style="width: 100%; height: 400px; object-fit: contain;">
+                    {% else %}
+                        <div class="text-center text-muted py-5">
+                            <i class="fas fa-chart-bar fa-3x mb-3"></i>
+                            <p>Нет данных для построения комбинированного графика</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <!-- Сообщение об отсутствии данных -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-body text-center py-5">
+                    <i class="fas fa-database fa-4x text-muted mb-3"></i>
+                    <h3 class="text-muted">Нет данных для отображения</h3>
+                    <p class="text-muted">Не удалось получить транзакции из подключенных банков.</p>
+                    <div class="mt-4">
+                        <h5>Статус подключения:</h5>
+                        <div class="row justify-content-center mt-3">
+                            {% for bank_name, status in bank_status.items %}
+                            <div class="col-auto">
+                                <span class="badge {% if status.status == 'success' %}bg-success{% elif status.status == 'error' %}bg-danger{% else %}bg-warning{% endif %} me-2">
+                                    {{ bank_name }}
+                                </span>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
