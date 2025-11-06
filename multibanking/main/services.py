@@ -25,9 +25,9 @@ class BankAggregator:
         """
         Получение агрегированных данных в реальном времени
         user_bank_credentials: {
-            'VBank': {'username': '...', 'password': '...'},
-            'ABank': {'username': '...', 'password': '...'},
-            'SBank': {'username': '...', 'password': '...'}
+            'VBank': {'username': '...', 'password': '...', 'client_id': '...'},
+            'ABank': {'username': '...', 'password': '...', 'client_id': '...'},
+            'SBank': {'username': '...', 'password': '...', 'client_id': '...'}
         }
         """
         res_data = {
@@ -36,22 +36,15 @@ class BankAggregator:
             'common_income': 0,
             'common_expenses': 0,
             'accounts': [],
-            'connected_banks': 0,
-            'errors': []
+            'connected_banks': 0
         }
 
         for bank_name, credentials in user_bank_credentials.items():
-            if bank_name in self.banks_config and credentials.get('username'):
-                print(f"🔍 Запрашиваем данные из {bank_name}...")
+            if bank_name in self.banks_config and credentials:
                 bank_data = self._get_bank_data_live(bank_name, credentials)
                 if bank_data:
                     self._merge_data(res_data, bank_data)
                     res_data['connected_banks'] += 1
-                    print(f"✅ {bank_name}: получено {bank_data['count_accounts']} счетов")
-                else:
-                    error_msg = f"Не удалось получить данные из {bank_name}"
-                    res_data['errors'].append(error_msg)
-                    print(f"❌ {error_msg}")
 
         return res_data
 
@@ -63,16 +56,16 @@ class BankAggregator:
             if not bank_token:
                 return None
 
-            # 2. Получаем client_id для пользователя через прямую аутентификацию
-            client_id = self._get_client_id_live(bank_name, credentials)
-            if not client_id:
-                return None
+            # 2. Пробуем получить данные через согласие (межбанк)
+            bank_data = self._get_data_via_consent(bank_name, bank_token, credentials)
+            if bank_data:
+                return bank_data
 
-            # 3. Создаем согласие и получаем данные
-            return self._get_data_via_consent(bank_name, bank_token, client_id)
+            # 3. Если согласия нет, пробуем прямую аутентификацию
+            return self._get_data_direct_auth(bank_name, credentials)
 
         except Exception as e:
-            print(f"Ошибка получения данных из {bank_name}: {e}")
+            print(f"Error getting live data from {bank_name}: {e}")
             return None
 
     def _get_bank_token_live(self, bank_name):
@@ -86,30 +79,19 @@ class BankAggregator:
                     'client_id': self.team_client_id,
                     'client_secret': self.team_client_secret
                 },
-                headers={'Content-Type': 'application/x-www-form-urlencoded'},
-                timeout=10
+                headers={'Content-Type': 'application/x-www-form-urlencoded'}
             )
             response.raise_for_status()
             return response.json().get('access_token')
         except Exception as e:
-            print(f"Ошибка получения банковского токена для {bank_name}: {e}")
+            print(f"Error getting bank token for {bank_name}: {e}")
             return None
 
-    def _get_client_id_live(self, bank_name, credentials):
-        """Получение client_id через аутентификацию пользователя"""
-        try:
-            # Используем username как client_id или генерируем на его основе
-            return f"{self.team_client_id}-{credentials['username']}"
-            
-        except Exception as e:
-            print(f"Ошибка получения client_id для {bank_name}: {e}")
-            return None
-
-    def _get_data_via_consent(self, bank_name, bank_token, client_id):
-        """Получение данных через согласие"""
+    def _get_data_via_consent(self, bank_name, bank_token, credentials):
+        """Получение данных через межбанковское согласие"""
         try:
             # Создаем согласие
-            consent_id = self._create_consent_live(bank_name, bank_token, client_id)
+            consent_id = self._create_consent_live(bank_name, bank_token, credentials['client_id'])
             if not consent_id:
                 return None
 
@@ -122,24 +104,22 @@ class BankAggregator:
                 'Content-Type': 'application/json'
             }
 
-            params = {'client_id': client_id}
-            response = requests.get(accounts_url, headers=headers, params=params, timeout=10)
+            params = {'client_id': credentials['client_id']}
+            response = requests.get(accounts_url, headers=headers, params=params)
 
             if response.status_code == 200:
                 accounts_data = response.json()
                 return self._process_accounts_data(accounts_data, bank_name)
-            else:
-                print(f"Ошибка запроса счетов: {response.status_code} - {response.text}")
-                return None
 
         except Exception as e:
-            print(f"Ошибка в consent flow для {bank_name}: {e}")
-            return None
+            print(f"Error in consent flow for {bank_name}: {e}")
+
+        return None
 
     def _create_consent_live(self, bank_name, bank_token, client_id):
         """Создание согласия в реальном времени"""
         try:
-            consent_url = f"{self.banks_config[bank_name]['api_base_url']}/account-consents/request"
+            consent_url = f"{self.banks_config[bank_name]['api_base_url']}/account-consents"
             headers = {
                 'Authorization': f'Bearer {bank_token}',
                 'X-Requesting-Bank': self.team_client_id,
@@ -147,25 +127,62 @@ class BankAggregator:
             }
 
             consent_data = {
-                "client_id": client_id,
-                "permissions": ["ReadAccountsDetail", "ReadBalances"],
-                "reason": "Агрегация счетов для HackAPI",
-                "requesting_bank": self.team_client_id,
-                "requesting_bank_name": "Team 200 App"
+                'client_id': client_id,
+                'permissions': ['accounts', 'balances', 'transactions'],
+                'expires_in': 3600  # 1 час
             }
 
-            response = requests.post(consent_url, json=consent_data, headers=headers, timeout=10)
+            response = requests.post(consent_url, json=consent_data, headers=headers)
             response.raise_for_status()
-            consent_response = response.json()
-            
-            if consent_response.get('status') == 'approved':
-                return consent_response.get('consent_id')
-            else:
-                print(f"Согласие не одобрено: {consent_response}")
-                return None
+            return response.json().get('consent_id')
 
         except Exception as e:
-            print(f"Ошибка создания согласия для {bank_name}: {e}")
+            print(f"Error creating consent for {bank_name}: {e}")
+            return None
+
+    def _get_data_direct_auth(self, bank_name, credentials):
+        """Прямая аутентификация в банке (если пользователь этого банка)"""
+        try:
+            # Получаем клиентский токен
+            client_token = self._get_client_token_live(bank_name, credentials)
+            if not client_token:
+                return None
+
+            # Запрашиваем счета
+            accounts_url = f"{self.banks_config[bank_name]['api_base_url']}/accounts"
+            headers = {
+                'Authorization': f'Bearer {client_token}',
+                'Content-Type': 'application/json'
+            }
+
+            response = requests.get(accounts_url, headers=headers)
+
+            if response.status_code == 200:
+                accounts_data = response.json()
+                return self._process_accounts_data(accounts_data, bank_name)
+
+        except Exception as e:
+            print(f"Error in direct auth for {bank_name}: {e}")
+
+        return None
+
+    def _get_client_token_live(self, bank_name, credentials):
+        """Получение клиентского токена для прямого доступа"""
+        try:
+            auth_url = f"{self.banks_config[bank_name]['api_base_url']}/auth/token"
+
+            auth_data = {
+                'username': credentials['username'],
+                'password': credentials['password'],
+                'grant_type': 'password'
+            }
+
+            response = requests.post(auth_url, data=auth_data)
+            response.raise_for_status()
+            return response.json().get('access_token')
+
+        except Exception as e:
+            print(f"Error getting client token for {bank_name}: {e}")
             return None
 
     def _process_accounts_data(self, accounts_data, bank_name):
@@ -201,8 +218,6 @@ class BankAggregator:
         """Извлечение баланса"""
         if 'balance' in account_data and 'amount' in account_data['balance']:
             return float(account_data['balance']['amount'])
-        elif 'current_balance' in account_data:
-            return float(account_data['current_balance'])
         return 0.0
 
     def _merge_data(self, res_data, new_data):
