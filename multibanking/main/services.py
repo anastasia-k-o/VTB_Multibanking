@@ -21,6 +21,7 @@ class BankAggregator:
             }
         }
 
+
     def get_live_financial_overview(self, user_bank_credentials):
         """
         Получение агрегированных данных в реальном времени
