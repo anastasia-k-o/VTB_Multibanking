@@ -6,12 +6,12 @@ from django.contrib.auth import login, logout
 from django.db.models import Sum, Q
 from datetime import datetime, timedelta
 from .models import User, BankConnection, Account, Transaction, Consent, BankProduct, UserProduct, PaymentTemplate, \
-    Payment
+    Payment, PocketAlert, PocketTransaction, Pocket
 from .serializers import (
     UserSerializer, RegisterSerializer, LoginSerializer,
     BankConnectionSerializer, AccountSerializer, TransactionSerializer,
     ConsentSerializer, DashboardSerializer, UserProductSerializer, BankProductSerializer, PaymentTemplateSerializer,
-    PaymentSerializer
+    PaymentSerializer, PocketAlertSerializer, PocketTransactionSerializer, PocketSerializer
 )
 from .services import BankService
 
@@ -58,7 +58,6 @@ class DashboardView(APIView):
     def get(self, request):
         user = request.user
 
-        # Синхронизация данных
         BankService.sync_user_data(user)
 
         # Расчет статистики
@@ -180,8 +179,6 @@ class AccountDetailView(generics.RetrieveAPIView):
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
         serializer = self.get_serializer(instance)
-
-        # Получение транзакций по счету
         transactions = Transaction.objects.filter(account=instance)
 
         # Статистика по счету
@@ -298,3 +295,106 @@ class UserProductListCreateView(generics.ListCreateAPIView):
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
+
+
+class PocketListCreateView(generics.ListCreateAPIView):
+    serializer_class = PocketSerializer
+
+    def get_queryset(self):
+        return Pocket.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        pocket = serializer.save(user=self.request.user)
+        PocketService.link_existing_transactions(pocket)
+
+
+class PocketDetailView(generics.RetrieveUpdateDestroyAPIView):
+    serializer_class = PocketSerializer
+
+    def get_queryset(self):
+        return Pocket.objects.filter(user=self.request.user)
+
+
+class PocketTransactionListView(generics.ListAPIView):
+    serializer_class = PocketTransactionSerializer
+
+    def get_queryset(self):
+        pocket_id = self.kwargs['pocket_id']
+        return PocketTransaction.objects.filter(
+            pocket__id=pocket_id,
+            pocket__user=self.request.user
+        )
+
+
+class PocketAlertListView(generics.ListAPIView):
+    serializer_class = PocketAlertSerializer
+
+    def get_queryset(self):
+        return PocketAlert.objects.filter(
+            pocket__user=self.request.user,
+            is_read=False
+        )
+
+    def patch(self, request, *args, **kwargs):
+        """Отметить оповещения как прочитанные"""
+        alerts = self.get_queryset()
+        alerts.update(is_read=True)
+        return Response({'message': 'Alerts marked as read'})
+
+
+class PocketService:
+    @staticmethod
+    def link_existing_transactions(pocket):
+        """Связывание существующих транзакций с карманом"""
+        from datetime import datetime, timedelta
+
+        if pocket.periodicity == 'monthly':
+            start_date = datetime.now() - timedelta(days=30)
+        elif pocket.periodicity == 'quarterly':
+            start_date = datetime.now() - timedelta(days=90)
+        else:  # yearly
+            start_date = datetime.now() - timedelta(days=365)
+
+        transactions = Transaction.objects.filter(
+            account__connection__user=pocket.user,
+            transaction_date__gte=start_date,
+            transaction_type='expense'
+        )
+
+        if pocket.categories:
+            transactions = transactions.filter(category__in=pocket.categories)
+
+        for transaction in transactions:
+            PocketTransaction.objects.get_or_create(
+                pocket=pocket,
+                transaction=transaction,
+                defaults={
+                    'amount': transaction.amount,
+                    'category': transaction.category,
+                    'transaction_date': transaction.transaction_date
+                }
+            )
+
+        total_spent = PocketTransaction.objects.filter(pocket=pocket).aggregate(Sum('amount'))['amount__sum'] or 0
+        pocket.current_spent = total_spent
+        pocket.save()
+        PocketService.check_pocket_limits(pocket)
+
+    @staticmethod
+    def check_pocket_limits(pocket):
+        """Проверка лимитов кармана и создание оповещений"""
+        spent_percentage = (pocket.current_spent / pocket.budget_limit) * 100
+
+        if spent_percentage >= 100:
+            PocketAlert.objects.create(
+                pocket=pocket,
+                alert_type='limit_exceeded',
+                message=f'Лимит кармана "{pocket.name}" превышен на {pocket.current_spent - pocket.budget_limit} RUB'
+            )
+        elif spent_percentage >= 80:
+            PocketAlert.objects.create(
+                pocket=pocket,
+                alert_type='warning',
+                message=f'Лимит кармана "{pocket.name}" почти достигнут ({spent_percentage:.1f}%)'
+            )
+

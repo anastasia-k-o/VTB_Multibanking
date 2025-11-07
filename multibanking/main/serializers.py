@@ -3,7 +3,7 @@ from decimal import Decimal
 from rest_framework import serializers
 from django.contrib.auth import authenticate
 from .models import User, BankConnection, Account, Transaction, Consent, Payment, PaymentTemplate, BankProduct, \
-    UserProduct
+    UserProduct, Pocket, PocketTransaction, PocketAlert
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -145,3 +145,50 @@ class UserProductSerializer(serializers.ModelSerializer):
         model = UserProduct
         fields = '__all__'
         read_only_fields = ('user',)
+
+
+class PocketSerializer(serializers.ModelSerializer):
+    spent_percentage = serializers.SerializerMethodField()
+    days_until_reset = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Pocket
+        fields = '__all__'
+        read_only_fields = ('user', 'current_spent', 'next_reset_date', 'created_at')
+
+    def get_spent_percentage(self, obj):
+        if obj.budget_limit > 0:
+            return round((obj.current_spent / obj.budget_limit) * 100, 2)
+        return 0
+
+    def get_days_until_reset(self, obj):
+        from datetime import date
+        delta = obj.next_reset_date - date.today()
+        return delta.days
+
+
+class CreatePocketSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=255)
+    pocket_type = serializers.ChoiceField(choices=Pocket.POCKET_TYPES)
+    budget_limit = serializers.DecimalField(max_digits=15, decimal_places=2, min_value=Decimal('0.01'))
+    currency = serializers.CharField(max_length=3, default='RUB')
+    categories = serializers.ListField(
+        child=serializers.CharField(max_length=100)
+    )
+    periodicity = serializers.ChoiceField(choices=Pocket.PERIODICITY)
+
+
+class PocketTransactionSerializer(serializers.ModelSerializer):
+    transaction_details = TransactionSerializer(source='transaction', read_only=True)
+
+    class Meta:
+        model = PocketTransaction
+        fields = '__all__'
+
+
+class PocketAlertSerializer(serializers.ModelSerializer):
+    pocket_name = serializers.CharField(source='pocket.name', read_only=True)
+
+    class Meta:
+        model = PocketAlert
+        fields = '__all__'

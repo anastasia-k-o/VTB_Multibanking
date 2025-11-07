@@ -21,4 +21,8 @@ urlpatterns = [
     path('payment-templates/', views.PaymentTemplateListCreateView.as_view(), name='payment-templates'),
     path('products/', views.ProductListView.as_view(), name='products'),
     path('user-products/', views.UserProductListCreateView.as_view(), name='user-products'),
+    path('pockets/', views.PocketListCreateView.as_view(), name='pockets'),
+    path('pockets/<int:pk>/', views.PocketDetailView.as_view(), name='pocket-detail'),
+    path('pockets/<int:pocket_id>/transactions/', views.PocketTransactionListView.as_view(), name='pocket-transactions'),
+    path('alerts/', views.PocketAlertListView.as_view(), name='alerts'),
 ]

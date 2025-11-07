@@ -190,3 +190,73 @@ class UserProduct(models.Model):
 
     class Meta:
         unique_together = ['user', 'product', 'account']
+
+
+class Pocket(models.Model):
+    POCKET_TYPES = [
+        ('individual', 'Физическое лицо'),
+        ('business', 'Индивидуальный предприниматель'),
+    ]
+
+    PERIODICITY = [
+        ('monthly', 'Ежемесячно'),
+        ('quarterly', 'Ежеквартально'),
+        ('yearly', 'Ежегодно'),
+    ]
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    name = models.CharField(max_length=255)
+    pocket_type = models.CharField(max_length=20, choices=POCKET_TYPES)
+    budget_limit = models.DecimalField(max_digits=15, decimal_places=2, validators=[MinValueValidator(Decimal('0.01'))])
+    current_spent = models.DecimalField(max_digits=15, decimal_places=2, default=0)
+    currency = models.CharField(max_length=3, default='RUB')
+    categories = models.JSONField(default=list)  # Список категорий для отслеживания
+    periodicity = models.CharField(max_length=20, choices=PERIODICITY)
+    start_date = models.DateField(auto_now_add=True)
+    next_reset_date = models.DateField()
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        # Автоматически рассчитываем дату следующего сброса
+        if not self.next_reset_date:
+            from datetime import date, timedelta
+            if self.periodicity == 'monthly':
+                self.next_reset_date = date.today() + timedelta(days=30)
+            elif self.periodicity == 'quarterly':
+                self.next_reset_date = date.today() + timedelta(days=90)
+            elif self.periodicity == 'yearly':
+                self.next_reset_date = date.today() + timedelta(days=365)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.name} ({self.get_pocket_type_display()})"
+
+
+class PocketTransaction(models.Model):
+    """Транзакции, связанные с карманами"""
+    pocket = models.ForeignKey(Pocket, on_delete=models.CASCADE, related_name='transactions')
+    transaction = models.ForeignKey(Transaction, on_delete=models.CASCADE)
+    amount = models.DecimalField(max_digits=15, decimal_places=2)
+    category = models.CharField(max_length=100)
+    transaction_date = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ['pocket', 'transaction']
+
+
+class PocketAlert(models.Model):
+    """Оповещения о приближении к лимиту"""
+    pocket = models.ForeignKey(Pocket, on_delete=models.CASCADE, related_name='alerts')
+    alert_type = models.CharField(max_length=20, choices=[
+        ('warning', 'Предупреждение'),
+        ('limit_reached', 'Лимит достигнут'),
+        ('limit_exceeded', 'Лимит превышен'),
+    ])
+    message = models.TextField()
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
