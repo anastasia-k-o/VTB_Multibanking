@@ -1,46 +1,22 @@
-
-
-{% block content %}
-<div style="max-width: 400px; margin: 100px auto; text-align: center;">
-    <h2>🔐 Вход в систему</h2>
-    
-    {% if error %}
-        <div style="color: red; margin: 15px 0;">
-            {{ error }}
-        </div>
-    {% endif %}
-    
-    <form method="post" style="margin-top: 30px;">
-        {% csrf_token %}
-        
-        <div style="margin-bottom: 15px;">
-            <input type="text" name="username" placeholder="Логин" 
-                   style="width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 5px;" required>
-        </div>
-        
-        <div style="margin-bottom: 15px;">
-            <input type="password" name="password" placeholder="Пароль" 
-                   style="width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 5px;" required>
-        </div>
-
-        <div style="margin-bottom: 15px;">
-            <input type="text" name="team_client_id" placeholder="Team Client ID (team200)" 
-                   style="width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 5px;" required>
-        </div>
-
-        <div style="margin-bottom: 15px;">
-            <input type="password" name="team_client_secret" placeholder="Team Client Secret" 
-                   style="width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 5px;" required>
-        </div>
-        
-        <button type="submit" 
-                style="width: 100%; padding: 12px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer;">
-            Войти
-        </button>
-    </form>
-    
-    <p style="margin-top: 20px; color: #666;">
-        💡 Используйте: admin / password123
-    </p>
-</div>
-{% endblock %}
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Мультибанкинг</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+    <nav>
+        {% if user.is_authenticated %}
+            <a href="{% url 'dashboard' %}">Главная</a>
+            <a href="{% url 'accounts' %}">Счета</a>
+            <a href="{% url 'transactions' %}">Транзакции</a>
+            <a href="{% url 'consents' %}">Согласия</a>
+            <a href="{% url 'logout' %}">Выход</a>
+        {% endif %}
+    </nav>
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

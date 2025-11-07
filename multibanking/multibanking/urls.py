@@ -15,17 +15,45 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 
+# from django.contrib import admin
+# from django.urls import path, include
+# from django.contrib.auth import views as auth_views
+#
+# from django.urls import path, include
+#
+# from multibanking.main import views
+#
+# urlpatterns = [
+#     # path('admin/', admin.site.urls),
+#     path('', include('main.urls'))
+# #     path('login/', views.simple_login, name='\templates\main\login.html'),
+# #     path('logout/', views.simple_logout, name='logout'),
+# ]
+# from django.contrib import admin
+# from django.urls import path, include
+# from django.views.generic import RedirectView
+# from django.contrib.auth import views as auth_views
+#
+# urlpatterns = [
+#     path('admin/', admin.site.urls),
+#     path('api/', include('main.urls')),
+#     path('', include('main.urls')),  # Добавляем это для главных страниц
+# ]
+#
+# # Для тестирования можно добавить временный редирект
+# urlpatterns += [
+#     path('', RedirectView.as_view(url='/home/')),
+# ]
+
 from django.contrib import admin
 from django.urls import path, include
-from django.contrib.auth import views as auth_views
+from django.shortcuts import redirect
 
-from django.urls import path, include
-
-from multibanking.main import views
+def redirect_to_dashboard(request):
+    return redirect('/api/dashboard/')
 
 urlpatterns = [
-    # path('admin/', admin.site.urls),
-    path('', include('main.urls'))
-#     path('login/', views.simple_login, name='\templates\main\login.html'),
-#     path('logout/', views.simple_logout, name='logout'),
+    path('admin/', admin.site.urls),
+    path('api/', include('main.urls')),  # Все API маршруты
+    path('', redirect_to_dashboard),  # Редирект с корня на дашборд
 ]
