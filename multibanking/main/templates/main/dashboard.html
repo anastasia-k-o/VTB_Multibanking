@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h1>Главная страница</h1>
+
+<div class="stats">
+    <div class="stat-card">
+        <h3>Общий баланс</h3>
+        <p>{{ total_balance }} RUB</p>
+    </div>
+    <div class="stat-card">
+        <h3>Доходы за месяц</h3>
+        <p>{{ total_income }} RUB</p>
+    </div>
+    <div class="stat-card">
+        <h3>Расходы за месяц</h3>
+        <p>{{ total_expenses }} RUB</p>
+    </div>
+    <div class="stat-card">
+        <h3>Подключенные счета</h3>
+        <p>{{ connected_accounts_count }}</p>
+    </div>
+</div>
+
+<h2>Последние транзакции</h2>
+<div class="transactions">
+    {% for transaction in recent_transactions %}
+    <div class="transaction">
+        <span>{{ transaction.description }}</span>
+        <span>{{ transaction.amount }} {{ transaction.currency }}</span>
+        <span>{{ transaction.transaction_date }}</span>
+    </div>
+    {% endfor %}
+</div>
+
+<button onclick="syncData()">Синхронизировать данные</button>
+
+<script>
+function syncData() {
+    fetch('/api/sync/', {method: 'POST'})
+        .then(response => response.json())
+        .then(data => {
+            alert(data.message);
+            location.reload();
+        });
+}
+</script>
+{% endblock %}
