@@ -1,11 +1,11 @@
+import uuid
+
 import requests
 import json
 from datetime import datetime, timedelta
 from django.conf import settings
 
 from multibanking.main.models import Transaction, Account, BankConnection
-
-"TODO прописать методы для base bank api"
 
 class BaseBankAPI:
     def __init__(self, bank_name, base_url):
@@ -30,6 +30,17 @@ class BaseBankAPI:
 
     def get_consents(self, access_token):
         """Получение списка согласий"""
+        raise NotImplementedError
+    def create_payment(self, access_token, payment_data):
+        """Создание платежа"""
+        raise NotImplementedError
+
+    def get_payment_status(self, access_token, payment_id):
+        """Получение статуса платежа"""
+        raise NotImplementedError
+
+    def get_products(self, access_token, product_type=None):
+        """Получение продуктов банка"""
         raise NotImplementedError
 
 
@@ -89,6 +100,77 @@ class VBankAPI(BaseBankAPI):
         except requests.RequestException as e:
             raise Exception(f"Failed to get transactions from VBank: {str(e)}")
 
+    def create_payment(self, access_token, payment_data):
+        """
+        Создание платежа через VBank API
+        По документации: https://vbank.open.bankingapi.ru/docs
+        """
+        url = f"{self.base_url}/v1/payments"
+        headers = {
+            'Authorization': f'Bearer {access_token}',
+            'Content-Type': 'application/json',
+            'X-Request-ID': str(uuid.uuid4())
+        }
+
+        payload = {
+            'debtorAccount': {
+                'accountNumber': payment_data['from_account_number'],
+                'bankCode': payment_data.get('from_bank_bic', '')
+            },
+            'creditorAccount': {
+                'accountNumber': payment_data['to_account_number'],
+                'bankCode': payment_data.get('to_bank_bic', ''),
+                'name': payment_data['to_account_name']
+            },
+            'instructedAmount': {
+                'amount': str(payment_data['amount']),
+                'currency': payment_data.get('currency', 'RUB')
+            },
+            'remittanceInformation': payment_data.get('description', ''),
+            'paymentType': payment_data.get('payment_type', 'transfer')
+        }
+
+        try:
+            response = requests.post(url, headers=headers, json=payload, timeout=30)
+            response.raise_for_status()
+            return response.json()
+        except requests.RequestException as e:
+            raise Exception(f"Payment creation failed in VBank: {str(e)}")
+
+    def get_payment_status(self, access_token, payment_id):
+        """Получение статуса платежа"""
+        url = f"{self.base_url}/v1/payments/{payment_id}"
+        headers = {
+            'Authorization': f'Bearer {access_token}',
+            'Content-Type': 'application/json'
+        }
+
+        try:
+            response = requests.get(url, headers=headers, timeout=30)
+            response.raise_for_status()
+            return response.json()
+        except requests.RequestException as e:
+            raise Exception(f"Failed to get payment status from VBank: {str(e)}")
+
+    def get_products(self, access_token, product_type=None):
+        """Получение продуктов банка (кредиты, вклады)"""
+        url = f"{self.base_url}/v1/products"
+        headers = {
+            'Authorization': f'Bearer {access_token}',
+            'Content-Type': 'application/json'
+        }
+
+        params = {}
+        if product_type:
+            params['type'] = product_type
+
+        try:
+            response = requests.get(url, headers=headers, params=params, timeout=30)
+            response.raise_for_status()
+            return response.json().get('products', [])
+        except requests.RequestException as e:
+            raise Exception(f"Failed to get products from VBank: {str(e)}")
+
 
 class ABankAPI(BaseBankAPI):
     def __init__(self):
@@ -145,6 +227,73 @@ class ABankAPI(BaseBankAPI):
             return response.json().get('transactions', [])
         except requests.RequestException as e:
             raise Exception(f"Failed to get transactions from ABank: {str(e)}")
+
+    def create_payment(self, access_token, payment_data):
+        url = f"{self.base_url}/v1/payments"
+        headers = {
+            'Authorization': f'Bearer {access_token}',
+            'Content-Type': 'application/json',
+            'X-Request-ID': str(uuid.uuid4())
+        }
+
+        payload = {
+            'debtorAccount': {
+                'accountNumber': payment_data['from_account_number'],
+                'bankCode': payment_data.get('from_bank_bic', '')
+            },
+            'creditorAccount': {
+                'accountNumber': payment_data['to_account_number'],
+                'bankCode': payment_data.get('to_bank_bic', ''),
+                'name': payment_data['to_account_name']
+            },
+            'instructedAmount': {
+                'amount': str(payment_data['amount']),
+                'currency': payment_data.get('currency', 'RUB')
+            },
+            'remittanceInformation': payment_data.get('description', ''),
+            'paymentType': payment_data.get('payment_type', 'transfer')
+        }
+
+        try:
+            response = requests.post(url, headers=headers, json=payload, timeout=30)
+            response.raise_for_status()
+            return response.json()
+        except requests.RequestException as e:
+            raise Exception(f"Payment creation failed in ABank: {str(e)}")
+
+    def get_payment_status(self, access_token, payment_id):
+        """Получение статуса платежа"""
+        url = f"{self.base_url}/v1/payments/{payment_id}"
+        headers = {
+            'Authorization': f'Bearer {access_token}',
+            'Content-Type': 'application/json'
+        }
+
+        try:
+            response = requests.get(url, headers=headers, timeout=30)
+            response.raise_for_status()
+            return response.json()
+        except requests.RequestException as e:
+            raise Exception(f"Failed to get payment status from ABank: {str(e)}")
+
+    def get_products(self, access_token, product_type=None):
+        """Получение продуктов банка (кредиты, вклады)"""
+        url = f"{self.base_url}/v1/products"
+        headers = {
+            'Authorization': f'Bearer {access_token}',
+            'Content-Type': 'application/json'
+        }
+
+        params = {}
+        if product_type:
+            params['type'] = product_type
+
+        try:
+            response = requests.get(url, headers=headers, params=params, timeout=30)
+            response.raise_for_status()
+            return response.json().get('products', [])
+        except requests.RequestException as e:
+            raise Exception(f"Failed to get products from ABank: {str(e)}")
 
 
 class SBankAPI(BaseBankAPI):
@@ -283,3 +432,4 @@ class BankService:
                     'counterparty': transaction_data.get('counterparty', {}).get('name', '')
                 }
             )
+

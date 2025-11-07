@@ -5,11 +5,13 @@ from rest_framework.views import APIView
 from django.contrib.auth import login, logout
 from django.db.models import Sum, Q
 from datetime import datetime, timedelta
-from .models import User, BankConnection, Account, Transaction, Consent
+from .models import User, BankConnection, Account, Transaction, Consent, BankProduct, UserProduct, PaymentTemplate, \
+    Payment
 from .serializers import (
     UserSerializer, RegisterSerializer, LoginSerializer,
     BankConnectionSerializer, AccountSerializer, TransactionSerializer,
-    ConsentSerializer, DashboardSerializer
+    ConsentSerializer, DashboardSerializer, UserProductSerializer, BankProductSerializer, PaymentTemplateSerializer,
+    PaymentSerializer
 )
 from .services import BankService
 
@@ -205,3 +207,94 @@ class AccountDetailView(generics.RetrieveAPIView):
         })
 
         return Response(response_data)
+
+
+class PaymentListCreateView(generics.ListCreateAPIView):
+    serializer_class = PaymentSerializer
+
+    def get_queryset(self):
+        return Payment.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        payment = serializer.save(user=self.request.user)
+
+        # Отправка платежа в банк
+        try:
+            account = payment.from_account
+            connection = account.connection
+            bank_api = BankService.get_bank_api(connection.bank_name)
+
+            payment_data = {
+                'from_account_number': account.account_number,
+                'to_account_number': payment.to_account_number,
+                'to_account_name': payment.to_account_name,
+                'to_bank_bic': payment.to_bank_bic,
+                'amount': float(payment.amount),
+                'currency': payment.currency,
+                'description': payment.description,
+                'payment_type': payment.payment_type
+            }
+
+            result = bank_api.create_payment(connection.access_token, payment_data)
+            payment.external_payment_id = result.get('paymentId')
+            payment.status = 'processing'
+            payment.save()
+
+        except Exception as e:
+            payment.status = 'failed'
+            payment.save()
+            raise serializers.ValidationError(f"Payment failed: {str(e)}")
+
+
+class PaymentTemplateListCreateView(generics.ListCreateAPIView):
+    serializer_class = PaymentTemplateSerializer
+
+    def get_queryset(self):
+        return PaymentTemplate.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+
+class ProductListView(generics.ListAPIView):
+    serializer_class = BankProductSerializer
+
+    def get_queryset(self):
+        user = self.request.user
+        connections = BankConnection.objects.filter(user=user, is_active=True)
+
+        for connection in connections:
+            try:
+                bank_api = BankService.get_bank_api(connection.bank_name)
+                products_data = bank_api.get_products(connection.access_token)
+
+                for product_data in products_data:
+                    BankProduct.objects.update_or_create(
+                        connection=connection,
+                        product_id=product_data['id'],
+                        defaults={
+                            'name': product_data.get('name', ''),
+                            'product_type': product_data.get('type', 'loan'),
+                            'description': product_data.get('description', ''),
+                            'interest_rate': product_data.get('interestRate'),
+                            'min_amount': product_data.get('minAmount'),
+                            'max_amount': product_data.get('maxAmount'),
+                            'term_min': product_data.get('minTerm'),
+                            'term_max': product_data.get('maxTerm'),
+                            'features': product_data.get('features', {})
+                        }
+                    )
+            except Exception as e:
+                print(f"Error syncing products from {connection.bank_name}: {str(e)}")
+
+        return BankProduct.objects.filter(connection__user=user, is_active=True)
+
+
+class UserProductListCreateView(generics.ListCreateAPIView):
+    serializer_class = UserProductSerializer
+
+    def get_queryset(self):
+        return UserProduct.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)

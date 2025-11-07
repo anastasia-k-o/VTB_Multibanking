@@ -17,4 +17,8 @@ urlpatterns = [
     path('accounts/<int:pk>/', views.AccountDetailView.as_view(), name='account-detail'),
     path('transactions/', views.TransactionListView.as_view(), name='transactions'),
     path('consents/', views.ConsentListView.as_view(), name='consents'),
+    path('payments/', views.PaymentListCreateView.as_view(), name='payments'),
+    path('payment-templates/', views.PaymentTemplateListCreateView.as_view(), name='payment-templates'),
+    path('products/', views.ProductListView.as_view(), name='products'),
+    path('user-products/', views.UserProductListCreateView.as_view(), name='user-products'),
 ]
