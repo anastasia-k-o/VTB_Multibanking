@@ -1,0 +1,370 @@
+{% extends 'main/base.html' %}
+
+{% block title %}Дашборд | VTB Мультибанкинг{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" integrity="sha384-hsF0Y6O0xWtB0DlaHApod2nx4Mkeb0Hyqk7VYsUbL0Uo8l4jzTy6DLLyStW8+Fmy" crossorigin="anonymous"></script>
+{% endblock %}
+
+{% block content %}
+<section class="hero" id="overview">
+    <div>
+        <div class="pill">
+            <i class="fa-solid fa-shield-check"></i>
+            Единая витрина финансов
+        </div>
+        <h1>Вся финансовая картина в одном окне</h1>
+        <p>
+            Подключайте счета из разных банков, контролируйте бюджеты, следите за динамикой доходов и расходов.
+            Платформа прогнозирует остатки и подсказывает, куда разместить свободные средства.
+        </p>
+        <div class="hero-actions">
+            <button id="sync-button" class="btn-primary">
+                <i class="fa-solid fa-rotate"></i>
+                Синхронизировать данные
+            </button>
+            <div class="hero-secondary">
+                <i class="fa-regular fa-clock"></i>
+                <span>Последняя синхронизация: {{ last_sync }}</span>
+            </div>
+        </div>
+    </div>
+    <div class="grid cols-2">
+        <div class="card">
+            <div class="stat-number">{{ total_balance|floatformat:2 }} ₽</div>
+            <div class="stat-label">Совокупный баланс</div>
+            <div class="stat-trend trend-up">
+                <i class="fa-solid fa-arrow-trend-up"></i>
+                {{ cashflow_trend }}% за 30 дней
+            </div>
+        </div>
+        <div class="card">
+            <div class="stat-number">{{ expected_balance|floatformat:2 }} ₽</div>
+            <div class="stat-label">Прогнозный остаток на конец месяца</div>
+            <p class="muted" style="margin-top:0.6rem;">Расчет с учетом регулярных платежей и распределённых лимитов по категориям.</p>
+        </div>
+    </div>
+    <div class="grid cols-4">
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">Доходы</span>
+                <span class="tag">30 дней</span>
+            </div>
+            <div class="stat-number">{{ total_income|floatformat:2 }} ₽</div>
+            <p class="muted">{{ income_sources }}</p>
+        </div>
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">Расходы</span>
+                <span class="tag">30 дней</span>
+            </div>
+            <div class="stat-number">{{ total_expenses|floatformat:2 }} ₽</div>
+            <p class="muted">{{ expense_focus }}</p>
+        </div>
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">Активных счетов</span>
+                <span class="tag">Банков</span>
+            </div>
+            <div class="stat-number">{{ connected_accounts_count }}</div>
+            <p class="muted">Объединено из разных банков и продуктов.</p>
+        </div>
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">Чистый поток</span>
+                <span class="tag">Текущий месяц</span>
+            </div>
+            <div class="stat-number">{{ net_cash_flow|floatformat:2 }} ₽</div>
+            <p class="muted">{{ savings_recommendation }}</p>
+        </div>
+    </div>
+</section>
+
+{% if is_sample_data %}
+<div class="alert warning" style="margin-top:1.5rem;">
+    <strong>Демо-режим</strong>
+    <span>Вы просматриваете демонстрационные данные. Авторизуйтесь, чтобы увидеть актуальные показатели по вашим счетам и транзакциям.</span>
+</div>
+{% endif %}
+
+<section id="cashflow" style="margin-top:3rem;">
+    <div class="layout-columns">
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">Динамика денежных потоков</span>
+                <span class="tag">Последние операции</span>
+            </div>
+            <canvas id="cashflow-chart" height="220"></canvas>
+        </div>
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">Рекомендации</span>
+                <span class="tag">AI Insight</span>
+            </div>
+            <p class="muted">{{ recommendation_summary }}</p>
+            <div class="alert" style="margin-top:1.2rem;">
+                <strong><i class="fa-regular fa-lightbulb"></i> Оптимальный вклад</strong>
+                <span>Свободные средства: {{ suggested_deposit_amount|floatformat:2 }} ₽</span>
+                <span>Банк: {{ suggested_deposit_bank }}</span>
+                <span>Ожидаемый доход за год: {{ deposit_yield|floatformat:2 }} ₽</span>
+            </div>
+            <div class="alert" style="margin-top:1rem;">
+                <strong><i class="fa-solid fa-calendar-check"></i> Контроль подписок</strong>
+                <span>{{ recurring_payments_hint }}</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section id="pockets" style="margin-top:3rem;">
+    <div class="section-heading">
+        <div>
+            <h2>Финансовые карманы</h2>
+            <p>Контроль лимитов по категориям и автоматические уведомления о превышении.</p>
+        </div>
+        <span class="chip">
+            <i class="fa-solid fa-piggy-bank"></i>
+            {{ pockets|length }} активных
+        </span>
+    </div>
+    <div class="grid cols-3">
+        {% for pocket in pockets %}
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">{{ pocket.name }}</span>
+                <span class="pill badge-{{ pocket.badge }}">{{ pocket.status_label }}</span>
+            </div>
+            <div class="muted">Лимит: {{ pocket.budget_limit|floatformat:2 }} {{ pocket.currency }}</div>
+            <div style="margin:0.8rem 0;">
+                <div class="progress-track">
+                    <div class="progress-value" style="width: {{ pocket.progress }}%;"></div>
+                </div>
+                <div class="muted" style="margin-top:0.35rem;">Уже потрачено: {{ pocket.current_spent|floatformat:2 }} {{ pocket.currency }} ({{ pocket.progress }}%)</div>
+            </div>
+            <div class="muted">
+                Следующий пересчет: {{ pocket.next_reset_date }}
+            </div>
+            <div class="chips" style="margin-top:0.9rem;">
+                {% for category in pocket.categories %}
+                <span>{{ category }}</span>
+                {% empty %}
+                <span>Без категорий</span>
+                {% endfor %}
+            </div>
+        </div>
+        {% empty %}
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">Пока пусто</span>
+            </div>
+            <p class="muted">Создайте первый финансовый карман, чтобы контролировать категорию расходов и получать уведомления о лимитах.</p>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+<section id="transactions" style="margin-top:3.5rem;">
+    <div class="section-heading">
+        <div>
+            <h2>Последние транзакции</h2>
+            <p>Автоматически классифицированы по типу и учтены в прогнозе.</p>
+        </div>
+        <span class="chip">
+            <i class="fa-solid fa-wallet"></i>
+            {{ recent_transactions|length }} операций
+        </span>
+    </div>
+    <div class="card" style="overflow:hidden;">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Описание</th>
+                    <th>Сумма</th>
+                    <th>Тип</th>
+                    <th>Дата</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for transaction in recent_transactions %}
+                <tr>
+                    <td>{{ transaction.description }}</td>
+                    <td>{% if transaction.transaction_type == 'expense' %}-{% endif %}{{ transaction.amount|floatformat:2 }} {{ transaction.currency }}</td>
+                    <td>
+                        {% if transaction.transaction_type == 'income' %}
+                            <span class="pill badge-success">Доход</span>
+                        {% else %}
+                            <span class="pill badge-danger">Расход</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ transaction.transaction_date }}</td>
+                </tr>
+            {% empty %}
+                <tr>
+                    <td colspan="4" class="muted">Нет транзакций за выбранный период.</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section style="margin-top:3.5rem;">
+    <div class="section-heading">
+        <div>
+            <h2>Оповещения и события</h2>
+            <p>Система отслеживает превышения лимитов и подсказывает, где оптимизировать бюджет.</p>
+        </div>
+    </div>
+    <div class="grid cols-2">
+        {% for alert in alerts %}
+        <div class="alert {{ alert.level }}">
+            <strong>{{ alert.title }}</strong>
+            <span>{{ alert.message }}</span>
+            <span class="muted">{{ alert.timestamp }}</span>
+        </div>
+        {% empty %}
+        <div class="alert">
+            <strong>Все спокойно</strong>
+            <span>Новых уведомлений нет. Карманы укладываются в заданные лимиты.</span>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{{ chart_points_json|json_script:"chart-data" }}
+<script id="chart-config" type="application/json">
+    {{ chart_meta|safe }}
+</script>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const chartDataNode = document.getElementById('chart-data');
+    const chartMetaNode = document.getElementById('chart-config');
+    let chartData = [];
+    let chartMeta = {};
+    if (chartDataNode) {
+        try {
+            chartData = JSON.parse(chartDataNode.textContent);
+        } catch (error) {
+            console.warn('Не удалось разобрать данные графика', error);
+        }
+    }
+    if (chartMetaNode) {
+        try {
+            chartMeta = JSON.parse(chartMetaNode.textContent);
+        } catch (error) {
+            console.warn('Не удалось разобрать конфигурацию графика', error);
+        }
+    }
+
+    const ctx = document.getElementById('cashflow-chart');
+    if (ctx && Chart && chartData.length) {
+        const labels = chartData.map(item => item.date);
+        const income = chartData.map(item => item.income);
+        const expenses = chartData.map(item => Math.abs(item.expense));
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels,
+                datasets: [
+                    {
+                        label: 'Доходы',
+                        data: income,
+                        borderColor: '#6be38f',
+                        backgroundColor: 'rgba(107, 227, 143, 0.25)',
+                        tension: 0.4,
+                        fill: true,
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    },
+                    {
+                        label: 'Расходы',
+                        data: expenses,
+                        borderColor: '#ff7c7c',
+                        backgroundColor: 'rgba(255, 124, 124, 0.2)',
+                        tension: 0.4,
+                        fill: true,
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        ticks: {
+                            callback: (value) => new Intl.NumberFormat('ru-RU').format(value) + ' ₽'
+                        },
+                        grid: {
+                            color: 'rgba(255,255,255,0.08)'
+                        }
+                    },
+                    x: {
+                        grid: {
+                            color: 'rgba(255,255,255,0.05)'
+                        }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        labels: {
+                            color: '#f5f8ff'
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: (context) => {
+                                const label = context.dataset.label || '';
+                                const value = new Intl.NumberFormat('ru-RU').format(context.parsed.y);
+                                return `${label}: ${value} ₽`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    const syncButton = document.getElementById('sync-button');
+    if (syncButton && chartMeta.syncEnabled) {
+        const syncUrl = chartMeta.syncUrl;
+        syncButton.addEventListener('click', async () => {
+            syncButton.disabled = true;
+            syncButton.innerHTML = '<i class="fa-solid fa-rotate"></i> Синхронизация...';
+            try {
+                const response = await fetch(syncUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCsrfToken()
+                    },
+                    credentials: 'include'
+                });
+                const payload = await response.json();
+                const message = payload.message || payload.error || 'Синхронизация завершена';
+                alert(message);
+                if (response.ok) {
+                    window.location.reload();
+                }
+            } catch (error) {
+                console.error(error);
+                alert('Не удалось синхронизировать данные. Попробуйте позже.');
+            } finally {
+                syncButton.disabled = false;
+                syncButton.innerHTML = '<i class="fa-solid fa-rotate"></i> Синхронизировать данные';
+            }
+        });
+
+    } else if (syncButton) {
+        syncButton.disabled = true;
+        syncButton.classList.add('muted');
+        syncButton.innerHTML = '<i class="fa-solid fa-lock"></i> Доступно после входа';
+    }
+
+    function getCsrfToken() {
+        const match = document.cookie.match(/csrftoken=([^;]+)/);
+        return match ? match[1] : '';
+    }
+</script>
+{% endblock %}

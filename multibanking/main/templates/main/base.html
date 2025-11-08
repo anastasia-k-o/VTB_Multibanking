@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}VTB Мультибанкинг{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SzlrxWUlpfuzQ+pcUCosxcglQRNAq/DZjVsC0lE0hF0hZl0HNdBBFQ8v+XKQ5Ck5XWzWx0A0R9i3yi5F7Xwj0Q==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #0b1f4d, #163c91 45%, #2c8ec5);
+            --card-bg: rgba(255, 255, 255, 0.08);
+            --card-border: rgba(255, 255, 255, 0.15);
+            --text-primary: #f5f8ff;
+            --text-muted: rgba(233, 239, 255, 0.75);
+            --accent: #56e2cf;
+            --accent-strong: #38cddc;
+            --danger: #ff7c7c;
+            --success: #6be38f;
+            --shadow-soft: 0 20px 60px rgba(8, 29, 79, 0.35);
+            font-size: 15px;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            min-height: 100%;
+            font-family: 'Manrope', 'Segoe UI', sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text-primary);
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle at top left, rgba(255,255,255,0.12), transparent 45%),
+                        radial-gradient(circle at bottom right, rgba(86,226,207,0.18), transparent 55%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .app-shell {
+            position: relative;
+            min-height: 100vh;
+            backdrop-filter: blur(20px);
+        }
+
+        header {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            backdrop-filter: blur(22px);
+            background: rgba(7, 21, 56, 0.72);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .nav {
+            max-width: 1160px;
+            margin: 0 auto;
+            padding: 1.4rem 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1.6rem;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-weight: 700;
+            font-size: 1.15rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .brand span {
+            display: inline-flex;
+            width: 36px;
+            height: 36px;
+            border-radius: 12px;
+            background: rgba(86, 226, 207, 0.2);
+            align-items: center;
+            justify-content: center;
+            color: var(--accent);
+            box-shadow: inset 0 0 0 1px rgba(86, 226, 207, 0.45);
+        }
+
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+        }
+
+        .nav-links a {
+            color: var(--text-muted);
+            text-decoration: none;
+            font-weight: 500;
+            transition: color 0.2s ease, transform 0.2s ease;
+        }
+
+        .nav-links a:hover,
+        .nav-links a:focus {
+            color: var(--accent);
+            transform: translateY(-1px);
+        }
+
+        .nav-cta {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: #02264f;
+            font-weight: 600;
+            border: none;
+            border-radius: 999px;
+            padding: 0.65rem 1.6rem;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            box-shadow: 0 12px 30px rgba(54, 196, 214, 0.35);
+        }
+
+        .btn-primary:hover,
+        .btn-primary:focus {
+            transform: translateY(-2px);
+            box-shadow: 0 18px 40px rgba(54, 196, 214, 0.4);
+        }
+
+        main {
+            position: relative;
+            z-index: 1;
+            max-width: 1160px;
+            margin: 0 auto;
+            padding: 3.5rem 2rem 4.5rem;
+        }
+
+        footer {
+            max-width: 1160px;
+            margin: 0 auto;
+            padding: 1.75rem 2rem 3.5rem;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        footer .footer-inner {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            padding-top: 1.5rem;
+        }
+
+        .muted {
+            color: var(--text-muted);
+        }
+
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.35rem 0.9rem;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.09);
+            color: var(--text-muted);
+            font-size: 0.85rem;
+        }
+
+        .chip {
+            display: inline-flex;
+            padding: 0.25rem 0.75rem;
+            border-radius: 999px;
+            background: rgba(86, 226, 207, 0.12);
+            color: var(--accent);
+            font-weight: 600;
+            font-size: 0.82rem;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 22px;
+            padding: 1.8rem;
+            box-shadow: var(--shadow-soft);
+            backdrop-filter: blur(14px);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1.2rem;
+        }
+
+        .card-title {
+            font-size: 1.05rem;
+            font-weight: 600;
+        }
+
+        .tag {
+            padding: 0.2rem 0.65rem;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            background: rgba(255, 255, 255, 0.12);
+            color: var(--text-muted);
+        }
+
+        .grid {
+            display: grid;
+            gap: 1.5rem;
+        }
+
+        .grid.cols-2 {
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        }
+
+        .grid.cols-3 {
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        }
+
+        .grid.cols-4 {
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        }
+
+        .section-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            margin-bottom: 1.6rem;
+            gap: 1rem;
+        }
+
+        .section-heading h2 {
+            margin: 0;
+            font-size: 1.55rem;
+        }
+
+        .section-heading p {
+            margin: 0;
+            color: var(--text-muted);
+        }
+
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .table th,
+        .table td {
+            padding: 1rem 1.2rem;
+            text-align: left;
+            font-size: 0.92rem;
+        }
+
+        .table thead {
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .table tbody tr {
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 14px;
+            overflow: hidden;
+        }
+
+        .table tbody tr + tr {
+            margin-top: 0.5rem;
+        }
+
+        .table tbody tr:hover {
+            background: rgba(86, 226, 207, 0.08);
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 8px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.08);
+            overflow: hidden;
+        }
+
+        .progress-value {
+            height: 100%;
+            border-radius: inherit;
+            background: linear-gradient(90deg, #6be38f, #3ec7c9);
+            transition: width 0.4s ease;
+        }
+
+        .alert {
+            display: flex;
+            flex-direction: column;
+            gap: 0.45rem;
+            padding: 1.1rem 1.3rem;
+            border-radius: 18px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        .alert.warning {
+            border-color: rgba(255, 214, 102, 0.4);
+        }
+
+        .alert.danger {
+            border-color: rgba(255, 124, 124, 0.5);
+        }
+
+        .alert strong {
+            font-weight: 600;
+        }
+
+        .pill.badge-success {
+            background: rgba(107, 227, 143, 0.16);
+            color: var(--success);
+        }
+
+        .pill.badge-warning {
+            background: rgba(255, 214, 102, 0.16);
+            color: #ffd666;
+        }
+
+        .pill.badge-danger {
+            background: rgba(255, 124, 124, 0.16);
+            color: var(--danger);
+        }
+
+        .chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .chips span {
+            padding: 0.25rem 0.65rem;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.08);
+            font-size: 0.78rem;
+        }
+
+        .hero {
+            display: grid;
+            gap: 1.8rem;
+            padding: 2.4rem 2.6rem;
+            border-radius: 32px;
+            background: rgba(12, 33, 83, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: var(--shadow-soft);
+        }
+
+        .hero h1 {
+            margin: 0;
+            font-size: 2.1rem;
+            line-height: 1.2;
+        }
+
+        .hero p {
+            margin: 0;
+            color: var(--text-muted);
+            max-width: 560px;
+        }
+
+        .hero-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .hero-secondary {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            color: var(--text-muted);
+        }
+
+        .stat-number {
+            font-size: 2rem;
+            font-weight: 700;
+        }
+
+        .stat-label {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        .stat-trend {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.2rem 0.5rem;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .trend-up {
+            background: rgba(107, 227, 143, 0.12);
+            color: var(--success);
+        }
+
+        .trend-down {
+            background: rgba(255, 124, 124, 0.12);
+            color: var(--danger);
+        }
+
+        .layout-columns {
+            display: grid;
+            grid-template-columns: 1.7fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .mobile-menu {
+            display: none;
+            background: none;
+            border: none;
+            color: var(--text-primary);
+            font-size: 1.6rem;
+            cursor: pointer;
+        }
+
+        @media (max-width: 1024px) {
+            main {
+                padding: 2.5rem 1.5rem 3.5rem;
+            }
+
+            .nav {
+                padding: 1.2rem 1.5rem;
+            }
+
+            .layout-columns {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            :root {
+                font-size: 14px;
+            }
+
+            .nav {
+                position: relative;
+            }
+
+            .nav-links {
+                position: absolute;
+                top: 100%;
+                right: 0;
+                flex-direction: column;
+                align-items: flex-start;
+                background: rgba(7, 21, 56, 0.95);
+                padding: 1rem 1.5rem;
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                border-radius: 16px;
+                box-shadow: var(--shadow-soft);
+                display: none;
+            }
+
+            .nav-links.open {
+                display: flex;
+            }
+
+            .mobile-menu {
+                display: inline-flex;
+            }
+        }
+    </style>
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+<div class="app-shell">
+    <header>
+        <div class="nav">
+            <a class="brand" href="{% url 'dashboard-page' %}">
+                <span><i class="fa-solid fa-chart-line"></i></span>
+                <span>VTB Multibanking</span>
+            </a>
+            <button class="mobile-menu" type="button" aria-label="Открыть меню" onclick="toggleNav()">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+            <nav class="nav-links" id="nav-links">
+                <a href="#overview">Обзор</a>
+                <a href="#cashflow">Денежный поток</a>
+                <a href="#pockets">Карманный бюджет</a>
+                <a href="#transactions">Транзакции</a>
+            </nav>
+            <div class="nav-cta">
+                <span class="pill">
+                    <i class="fa-regular fa-circle-check"></i>
+                    {% block nav_status %}Синхронизация активна{% endblock %}
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer>
+        <div class="footer-inner">
+            <div>
+                <strong>VTB Multibanking © {{ now|date:'Y' }}</strong><br>
+                <span class="muted">Консолидация финансов и умные рекомендации по управлению капиталом.</span>
+            </div>
+            <div>
+                <div class="muted">Поддержка: support@vtb.example</div>
+                <div class="muted">API: /api/</div>
+            </div>
+        </div>
+    </footer>
+</div>
+<script>
+    function toggleNav() {
+        const nav = document.getElementById('nav-links');
+        nav.classList.toggle('open');
+    }
+</script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>
