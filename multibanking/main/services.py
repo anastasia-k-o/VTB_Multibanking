@@ -5,7 +5,7 @@ import json
 from datetime import datetime, timedelta
 from django.conf import settings
 
-from multibanking.main.models import Transaction, Account, BankConnection
+from .models import Transaction, Account, BankConnection
 
 class BaseBankAPI:
     def __init__(self, bank_name, base_url):
